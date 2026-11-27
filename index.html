@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1F4E79">
+<title>Magazzino</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--blu:#1F4E79;--bg:#f2f4f7;--card:#fff;--ink:#1b1f24;--mute:#6b7380;--line:#dde1e7;--rosso:#C00000;--aranc:#C55A11;--verde:#2e7d32}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--blu);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px}
+header h1{font-size:20px;margin:0;flex:1}
+#sync{font-size:13px;opacity:.85}
+.ib{background:transparent;border:0;color:inherit;font-size:22px;width:44px;height:44px;border-radius:10px;cursor:pointer}
+main{max-width:760px;margin:0 auto;padding:14px 14px 90px}
+.scan{display:flex;gap:8px;margin-bottom:12px}
+.scan input{flex:1;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px}
+button.p{background:var(--blu);color:#fff;border:0;border-radius:10px;padding:0 16px;min-height:46px;font-size:16px;font-weight:600;cursor:pointer}
+button.s{background:#fff;color:var(--blu);border:1px solid var(--blu);border-radius:10px;padding:0 14px;min-height:44px;font-size:15px;cursor:pointer}
+button.d{background:#fff;color:var(--rosso);border:1px solid var(--rosso);border-radius:10px;padding:0 14px;min-height:44px;font-size:15px;cursor:pointer}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 12px;font-size:14px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{outline:2px solid var(--blu);font-weight:600}
+.chip i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.tools{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.tools input{flex:1;min-width:160px;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px}
+.tools label{font-size:14px;display:flex;align-items:center;gap:6px}
+.it{background:var(--card);border:1px solid var(--line);border-left:6px solid #ccc;border-radius:12px;padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.it.arr{background:#f1f8ec}.it.man{background:#fdeee8}
+.nm{font-weight:600;cursor:pointer}
+.meta{font-size:13px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:12px;padding:2px 8px;border-radius:999px;background:#eceff3;color:#333}
+.pill.Arrivato{background:#d6ecd0;color:#1e5a20}.pill.Mancante{background:#f6cdbd;color:#8a2400}.pill.oggi{background:#70AD47;color:#fff}
+.qty{display:flex;align-items:center;gap:6px;grid-row:span 2}
+.qty b{min-width:48px;text-align:center;font-size:22px;font-variant-numeric:tabular-nums}
+.qty b.neg{color:#fff;background:var(--rosso);border-radius:8px}.qty b.low{color:var(--aranc)}
+.qty button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:22px;cursor:pointer}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,94vw);max-height:92vh}
+dialog::backdrop{background:#0008}
+.dh{background:var(--blu);color:#fff;padding:12px 16px;display:flex;align-items:center}
+.dh h2{margin:0;font-size:18px;flex:1}
+.db{padding:14px 16px;display:grid;gap:10px;overflow:auto}
+.db label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.db input,.db select{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:#fff;width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:0 16px 16px}
+.step{display:flex;gap:6px;flex-wrap:wrap}
+.step button{flex:1;min-width:56px}
+#vid{width:100%;aspect-ratio:4/3;background:#000;border-radius:10px;object-fit:cover}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1}#toast.err{background:var(--rosso)}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Magazzino</h1><span id="sync">–</span>
+  <button class="ib" id="bRef" aria-label="Aggiorna">⟳</button>
+  <button class="ib" id="bCfg" aria-label="Impostazioni">⚙</button>
+</header>
+<main>
+  <form class="scan" id="fCode">
+    <input id="code" inputmode="numeric" autocomplete="off" placeholder="Codice a barre (o lettore USB)">
+    <button class="p" type="button" id="bScan">📷 Scansiona</button>
+  </form>
+  <div class="chips" id="chips"></div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Cerca prodotto…">
+    <label><input type="checkbox" id="onlyLow"> Solo sotto scorta</label>
+    <button class="s" id="bNew">+ Nuovo</button>
+  </div>
+  <div id="list"><div class="empty">Configura il collegamento al foglio con ⚙</div></div>
+</main>
+
+<dialog id="dCfg"><form method="dialog">
+  <div class="dh"><h2>Collegamento al foglio</h2></div>
+  <div class="db">
+    <label>URL della Web App Apps Script<input id="cUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label>PIN (se impostato nello script)<input id="cPin" type="password" autocomplete="off"></label>
+  </div>
+  <div class="act"><button class="s" value="x">Annulla</button><button class="p" id="cSave" value="ok">Salva</button></div>
+</form></dialog>
+
+<dialog id="dScan">
+  <div class="dh"><h2>Inquadra il codice</h2><button class="ib" id="sClose" aria-label="Chiudi">✕</button></div>
+  <div class="db"><video id="vid" playsinline muted></video><div id="sMsg" class="meta">Avvio fotocamera…</div></div>
+</dialog>
+
+<dialog id="dItem"><form id="fItem">
+  <div class="dh"><h2 id="iTitle">Prodotto</h2><button class="ib" type="button" id="iClose" aria-label="Chiudi">✕</button></div>
+  <div class="db">
+    <label>Codice a barre<input id="iCode" required inputmode="numeric"></label>
+    <label>Prodotto<input id="iName" required></label>
+    <label>Categoria<select id="iCat"></select></label>
+    <div class="row2">
+      <label>Quantità<input id="iQty" type="number" step="1" value="0"></label>
+      <label>Scorta minima<input id="iMin" type="number" step="1" min="0" value="0"></label>
+    </div>
+    <div class="row2">
+      <label>Data consegna<input id="iDate" type="date"></label>
+      <label>Stato<select id="iStato"></select></label>
+    </div>
+    <div id="iStep">
+      <div class="meta" style="margin-bottom:6px">Carico / scarico rapido</div>
+      <div class="step">
+        <button type="button" class="d" data-d="-10">−10</button><button type="button" class="d" data-d="-1">−1</button>
+        <button type="button" class="s" data-d="1">+1</button><button type="button" class="s" data-d="10">+10</button>
+      </div>
+    </div>
+  </div>
+  <div class="act">
+    <button type="button" class="d" id="iDel">Elimina</button>
+    <button type="submit" class="p">Salva</button>
+  </div>
+</form></dialog>
+
+<dialog id="dAsk"><div class="db"><p id="aTxt" style="margin:0"></p></div>
+  <div class="act"><button class="s" id="aNo">Annulla</button><button class="d" id="aYes">Conferma</button></div></dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+{
+const COL={Elettrico:'#FFE699',DPI:'#C6E0B4',Minuteria:'#D9D9D9',Lubrificanti:'#F4B183',Ricambi:'#BDD7EE',Utensili:'#D5A6BD'};
+const EXTRA=['#B4C7E7','#FFD7A8','#C9E4DE','#E2CFEA'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cfg={url:'',pin:''},items=[],cats=Object.keys(COL),stati=['Arrivato','In attesa','Mancante'],flt='Tutte',edit=null;
+try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem('mag_cfg')||'{}'))}catch(e){}
+const color=c=>COL[c]||EXTRA[Math.abs([...String(c)].reduce((a,x)=>a+x.charCodeAt(0),0))%EXTRA.length];
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+
+function toast(m,err){const t=$('toast');t.textContent=m;t.className='on'+(err?' err':'');clearTimeout(t._h);t._h=setTimeout(()=>t.className='',2600)}
+function ask(txt){return new Promise(r=>{$('aTxt').textContent=txt;const d=$('dAsk');d.showModal();
+  $('aYes').onclick=()=>{d.close();r(true)};$('aNo').onclick=()=>{d.close();r(false)}})}
+
+async function api(action,data={}){
+  if(!cfg.url){$('dCfg').showModal();throw new Error('Manca l\'URL della Web App')}
+  $('sync').textContent='…';
+  try{
+    const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,pin:cfg.pin},data))});
+    const j=await r.json();
+    if(!j.ok)throw new Error(j.error||'Errore');
+    items=j.items||[];cats=j.categorie||cats;stati=j.stati||stati;
+    try{localStorage.setItem('mag_cache',JSON.stringify({items,cats,stati}))}catch(e){}
+    $('sync').textContent='aggiornato '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+    render();return j;
+  }catch(e){$('sync').textContent='offline';toast(e.message,true);throw e}
+}
+
+function render(){
+  const cnt={};items.forEach(i=>cnt[i.categoria]=(cnt[i.categoria]||0)+1);
+  $('chips').innerHTML=['Tutte',...cats].map(c=>`<button class="chip" data-c="${esc(c)}" aria-pressed="${c===flt}">${c==='Tutte'?'':`<i style="background:${color(c)}"></i>`}${esc(c)} <small>${c==='Tutte'?items.length:(cnt[c]||0)}</small></button>`).join('');
+  const q=$('q').value.trim().toLowerCase(),low=$('onlyLow').checked,t=today();
+  const v=items.filter(i=>(flt==='Tutte'||i.categoria===flt)&&(!q||(i.prodotto+' '+i.codice).toLowerCase().includes(q))&&(!low||i.quantita<i.scorta));
+  $('list').innerHTML=v.length?v.map(i=>{
+    const cls=i.quantita<0?'neg':(i.quantita<i.scorta?'low':'');
+    const st=i.stato==='Arrivato'?'arr':(i.stato==='Mancante'?'man':'');
+    const dd=i.data?i.data.split('-').reverse().join('/'):'';
+    return `<div class="it ${st}" style="border-left-color:${color(i.categoria)}">
+      <div class="nm" data-open="${esc(i.codice)}">${esc(i.prodotto)}</div>
+      <div class="qty"><button data-adj="${esc(i.codice)}" data-d="-1" aria-label="Togli uno">−</button><b class="${cls}">${esc(i.quantita)}</b><button data-adj="${esc(i.codice)}" data-d="1" aria-label="Aggiungi uno">+</button></div>
+      <div class="meta"><span class="pill" style="background:${color(i.categoria)}">${esc(i.categoria)}</span><span class="pill ${esc(i.stato)}">${esc(i.stato)}</span>${dd?`<span class="pill ${i.data===t?'oggi':''}">${esc(dd)}</span>`:''}<span>min ${esc(i.scorta)}</span><span>${esc(i.codice)}</span></div>
+    </div>`}).join(''):`<div class="empty">${items.length?'Nessun prodotto con questi filtri':'Nessun dato: premi ⟳'}</div>`;
+}
+
+function openItem(codice){
+  const it=items.find(i=>i.codice===String(codice));
+  edit=it?it.codice:null;
+  $('iTitle').textContent=it?'Modifica prodotto':'Nuovo prodotto';
+  $('iCat').innerHTML=cats.map(c=>`<option>${esc(c)}</option>`).join('');
+  $('iStato').innerHTML=stati.map(s=>`<option>${esc(s)}</option>`).join('');
+  $('iCode').value=it?it.codice:(codice||'');$('iCode').readOnly=!!it;
+  $('iName').value=it?it.prodotto:'';
+  $('iCat').value=it?it.categoria:(flt!=='Tutte'?flt:cats[0]);
+  $('iQty').value=it?it.quantita:1;$('iMin').value=it?it.scorta:0;
+  $('iDate').value=it?it.data:today();$('iStato').value=it?it.stato:'Arrivato';
+  $('iDel').style.display=it?'':'none';$('iStep').style.display=it?'':'none';
+  $('dItem').showModal();if(!it)setTimeout(()=>$('iName').focus(),50);
+}
+
+async function adjust(codice,d){
+  const it=items.find(i=>i.codice===codice);if(!it)return;
+  it.quantita+=d;render();
+  try{await api('adjust',{codice,delta:d});toast(`${it.prodotto}: ${d>0?'+':''}${d}`)}catch(e){}
+}
+
+function handleCode(c){
+  c=String(c||'').trim();if(!c)return;
+  $('code').value='';
+  if(items.find(i=>i.codice===c)){openItem(c);toast('Trovato: '+items.find(i=>i.codice===c).prodotto)}
+  else{openItem(c);toast('Codice nuovo: compila la scheda')}
+}
+
+/* ---- scanner: BarcodeDetector (Android/Chrome) o ZXing (iPhone) ---- */
+let stream=null,scanOn=false,zx=null;
+async function startScan(){
+  const d=$('dScan'),v=$('vid');d.showModal();$('sMsg').textContent='Avvio fotocamera…';scanOn=true;
+  try{
+    if('BarcodeDetector' in window){
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      v.srcObject=stream;await v.play();
+      const det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','code_39','upc_a','upc_e','qr_code']});
+      $('sMsg').textContent='Inquadra il codice a barre';
+      const loop=async()=>{if(!scanOn)return;
+        try{const r=await det.detect(v);if(r.length){done(r[0].rawValue);return}}catch(e){}
+        requestAnimationFrame(loop)};loop();
+    }else{
+      if(!window.ZXing)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=()=>ko(new Error('Libreria scanner non caricata'));document.head.appendChild(s)});
+      zx=new ZXing.BrowserMultiFormatReader();
+      $('sMsg').textContent='Inquadra il codice a barre';
+      await zx.decodeFromConstraints({video:{facingMode:'environment'}},v,(res)=>{if(res&&scanOn)done(res.getText())});
+    }
+  }catch(e){$('sMsg').textContent='Fotocamera non disponibile: '+e.message+'. Scrivi il codice a mano.'}
+}
+function stopScan(){scanOn=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}if(zx){try{zx.reset()}catch(e){}zx=null}if($('dScan').open)$('dScan').close()}
+function done(c){if(navigator.vibrate)navigator.vibrate(80);stopScan();handleCode(c)}
+
+/* ---- eventi ---- */
+$('fCode').onsubmit=e=>{e.preventDefault();handleCode($('code').value)};
+$('bScan').onclick=startScan;$('sClose').onclick=stopScan;$('dScan').addEventListener('close',stopScan);
+$('bRef').onclick=()=>api('list').catch(()=>{});
+$('bNew').onclick=()=>openItem('');
+$('q').oninput=render;$('onlyLow').onchange=render;
+$('chips').onclick=e=>{const b=e.target.closest('[data-c]');if(b){flt=b.dataset.c;render()}};
+$('list').onclick=e=>{const a=e.target.closest('[data-adj]');if(a)return adjust(a.dataset.adj,Number(a.dataset.d));
+  const o=e.target.closest('[data-open]');if(o)openItem(o.dataset.open)};
+$('iClose').onclick=()=>$('dItem').close();
+$('iStep').onclick=e=>{const b=e.target.closest('[data-d]');if(b)$('iQty').value=(Number($('iQty').value)||0)+Number(b.dataset.d)};
+$('fItem').onsubmit=async e=>{e.preventDefault();
+  const item={codice:$('iCode').value.trim(),prodotto:$('iName').value.trim(),categoria:$('iCat').value,quantita:Number($('iQty').value)||0,scorta:Number($('iMin').value)||0,data:$('iDate').value,stato:$('iStato').value};
+  try{await api('save',{item});$('dItem').close();toast(edit?'Salvato':'Aggiunto al foglio')}catch(err){}};
+$('iDel').onclick=async()=>{const c=$('iCode').value;$('dItem').close();
+  if(await ask('Eliminare "'+$('iName').value+'" dal foglio?')){try{await api('delete',{codice:c});toast('Eliminato')}catch(e){}}};
+$('bCfg').onclick=()=>{$('cUrl').value=cfg.url;$('cPin').value=cfg.pin;$('dCfg').showModal()};
+$('cSave').onclick=()=>{cfg={url:$('cUrl').value.trim(),pin:$('cPin').value};try{localStorage.setItem('mag_cfg',JSON.stringify(cfg))}catch(e){}
+  setTimeout(()=>api('list').catch(()=>{}),50)};
+
+try{const c=JSON.parse(localStorage.getItem('mag_cache')||'null');if(c){items=c.items;cats=c.cats;stati=c.stati}}catch(e){}
+render();
+if(cfg.url)api('list').catch(()=>{});else $('dCfg').showModal();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
